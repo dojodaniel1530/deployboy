@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KDJO FM Radio Player</title>
+<style>
+  /* ========================================================= */
+  /* 1. SHARED STYLES & RESETS                                 */
+  /* ========================================================= */
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@700;800;900&display=swap');
+
+  :root {
+    --yellow: #FFA73E;
+    --black: #231F20;
+    --green: #1E7D50;
+    --purple: #8A72B2;
+    --beige: #f4ecdc;
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    background-color: transparent;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow: hidden;
+  }
+
+  .box { overflow: hidden; }
+
+  @keyframes scroll-marquee {
+    0% { transform: translateX(0%); }
+    100% { transform: translateX(-50%); }
+  }
+
+  /* Shared LED styles */
+  .led {
+    height: 8px;
+    border-radius: 4px;
+    background-color: rgba(0,0,0,0.1);
+    transition: background-color 0.05s linear;
+  }
+  .led.led-green.active { background-color: var(--green); }
+  .led.led-blue.active { background-color: var(--blue); }
+  .led.led-yellow.active { background-color: var(--yellow); }
+  .led.led-red.active { background-color: var(--red); }
+
+  /* ========================================================= */
+  /* 2. RESPONSIVE CONTAINER LOGIC                             */
+  /* ========================================================= */
+  .desktop-container {
+    --red: #5085B6;
+    --blue: #4271D6;
+    display: flex;
+    width: 100%;
+    height: 100%;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .mobile-container {
+    --red: #D71920;
+    --blue: #4d9de4;
+    display: none;
+    width: 100%;
+    height: 100%;
+    justify-content: center;
+    align-items: center;
+  }
+
+  /* Breakpoint for 600px desktop vs mobile frame */
+  @media (max-width: 550px) {
+    .desktop-container { display: none !important; }
+    .mobile-container { display: flex !important; }
+  }
+
+  /* ========================================================= */
+  /* 3. DESKTOP SPECIFIC STYLES                                */
+  /* ========================================================= */
+  .desktop-container .player-wrapper {
+    display: grid;
+    grid-template-areas: "art digital" "meta digital" "controls analog";
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 2.2fr 1.3fr 1.2fr;
+    background-color: var(--black);
+    border: 8px solid var(--black);
+    gap: 8px;
+    width: 600px;
+    height: 600px;
+    max-width: 100vw;
+    max-height: 100vh;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+
+  .desktop-container .cover-box { grid-area: art; background-color: var(--green); display: flex; justify-content: center; align-items: center; padding: 20px; }
+  .desktop-container .cover-inner { background-color: var(--beige); width: 100%; height: 100%; border: 4px solid var(--black); display: flex; justify-content: center; align-items: center; overflow: hidden; }
+  .desktop-container .cover-art { width: 100%; height: 100%; object-fit: cover; }
+  .desktop-container .meta-box { grid-area: meta; background-color: var(--yellow); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; padding: 6px; }
+  
+  /* Desktop Multi-line Pill Style */
+  .desktop-container .pill {
+    background-color: var(--beige);
+    border: 4px solid var(--black);
+    border-radius: 25px;
+    padding: 4px 12px;
+    min-height: 38px;
+    height: auto;
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    width: 95%;
+    white-space: normal;
+    line-height: 1.15;
+    word-break: break-word;
+    overflow: hidden;
+    color: var(--black);
+    transition: font-size 0.1s ease;
+  }
+  
+  .desktop-container .controls-box { grid-area: controls; background-color: var(--red); display: flex; justify-content: center; align-items: center; }
+  .desktop-container .controls-inner { background-color: var(--beige); border-radius: 40px; width: 90%; height: 65px; display: flex; align-items: center; padding: 0 18px; gap: 15px; }
+  .desktop-container .play-btn { background-color: var(--green); border: none; border-radius: 50%; width: 40px; height: 40px; display: flex; justify-content: center; align-items: center; cursor: pointer; flex-shrink: 0; }
+  .desktop-container .play-btn svg { width: 18px; height: 18px; fill: var(--black); }
+  .desktop-container .volume-icon { width: 22px; height: 22px; fill: var(--purple); flex-shrink: 0; }
+  .desktop-container input[type="range"] { -webkit-appearance: none; appearance: none; flex-grow: 1; height: 8px; border-radius: 4px; outline: none; cursor: pointer; }
+  .desktop-container input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--yellow); }
+  .desktop-container .digital-box { grid-area: digital; background-color: var(--blue); display: flex; flex-direction: column; padding: 15px; gap: 15px; }
+  .desktop-container .marquee-outer { background-color: var(--yellow); border: 4px solid var(--black); border-radius: 6px; padding: 4px; flex-shrink: 0; }
+  .desktop-container .marquee-inner { background-color: var(--beige); border: 2px solid var(--black); border-radius: 3px; padding: 6px 0; overflow: hidden; position: relative; white-space: nowrap; }
+  .desktop-container .marquee-track { display: flex; width: max-content; animation: scroll-marquee 40s linear infinite; }
+  .desktop-container .marquee-text { display: inline-block; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.04em; color: var(--black); text-transform: uppercase; padding-right: 50px; }
+  .desktop-container .vu-digital-inner { background: var(--beige); border: 4px solid var(--black); border-radius: 8px; display: flex; flex-direction: column; align-items: center; flex-grow: 1; padding: 20px; }
+  .desktop-container .vu-header { color: var(--black); font-style: italic; font-weight: 900; font-size: 1.35rem; margin-bottom: 20px; letter-spacing: 3px; font-family: 'Inter', 'Arial Black', Impact, sans-serif; }
+  .desktop-container .meter-grid { display: flex; justify-content: center; gap: 25px; width: 100%; flex-grow: 1; }
+  .desktop-container .led-column { display: flex; flex-direction: column-reverse; justify-content: space-between; height: 100%; }
+  .desktop-container .led { width: 75px; }
+  .desktop-container .analog-box { grid-area: analog; background-color: var(--purple); padding: 15px; display: flex; justify-content: center; align-items: center; }
+  .desktop-container .analog-inner { width: 100%; height: 100%; position: relative; overflow: hidden; }
+  .desktop-container .analog-meter-face { width: 100%; height: 100%; background-image: url('images/vua.png'); background-size: contain; background-position: center bottom; background-repeat: no-repeat; position: absolute; top: 0; left: 0; }
+  .desktop-container .analog-needle { position: absolute; bottom: 13.5%; left: 50%; width: 2.5px; height: 56%; background-color: var(--red); transform-origin: bottom center; transform: translateX(-50%) rotate(-45deg); transition: transform 0.05s linear; border-radius: 2px 2px 0 0; box-shadow: 1px 1px 2px rgba(0,0,0,0.4); z-index: 2; }
+
+  /* ========================================================= */
+  /* 4. MOBILE SPECIFIC STYLES                                 */
+  /* ========================================================= */
+  .mobile-container .player-wrapper {
+    display: grid;
+    grid-template-areas: "art meta" "marquee marquee" "controls digital" "analog digital";
+    grid-template-columns: 1.15fr 1fr;
+    grid-template-rows: 2.1fr 0.48fr 0.85fr 1.8fr;
+    background-color: var(--black);
+    border: 8px solid var(--black);
+    gap: 8px;
+    width: 420px;
+    height: 650px;
+    max-width: 100vw;
+    max-height: 100vh;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+
+  .mobile-container .cover-box { grid-area: art; background-color: var(--green); display: flex; justify-content: center; align-items: center; padding: 15px; }
+  .mobile-container .cover-inner { background-color: var(--beige); width: 100%; height: 100%; position: relative; overflow: hidden; }
+  .mobile-container .cover-art { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+  .mobile-container .meta-box { grid-area: meta; background-color: var(--blue); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; padding: 8px 4px; }
+  
+  /* Mobile Multi-line Pill Style */
+  .mobile-container .pill {
+    background-color: var(--beige);
+    border-radius: 25px;
+    padding: 6px 10px;
+    min-height: 42px;
+    height: auto;
+    width: 96%;
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    white-space: normal;
+    line-height: 1.15;
+    word-break: break-word;
+    overflow: hidden;
+    color: var(--black);
+    transition: font-size 0.1s ease;
+  }
+  
+  .mobile-container .songName { border: 4px solid var(--yellow); }
+  .mobile-container .artistName { border: 4px solid var(--black); }
+  .mobile-container .showName { border: 4px solid var(--yellow); }
+  .mobile-container .marquee-box { grid-area: marquee; background-color: var(--blue); display: flex; align-items: center; padding: 0 15px; }
+  .mobile-container .marquee-outer { background-color: var(--beige); border: 4px solid var(--black); border-radius: 6px; width: 100%; padding: 6px 0; overflow: hidden; position: relative; white-space: nowrap; }
+  .mobile-container .marquee-track { display: flex; width: max-content; animation: scroll-marquee 40s linear infinite; }
+  .mobile-container .marquee-text { display: inline-block; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.04em; color: var(--black); text-transform: uppercase; padding-right: 50px; }
+  
+  /* Mobile Controls: Vertically Stacked */
+  .mobile-container .controls-box {
+    grid-area: controls;
+    background-color: var(--green);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 18px;
+    gap: 8px;
+  }
+  .mobile-container .play-btn {
+    background-color: var(--yellow);
+    border: none;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .mobile-container .play-btn svg { width: 18px; height: 18px; fill: var(--black); }
+  .mobile-container .vol-control {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    gap: 8px;
+  }
+  .mobile-container .volume-icon { width: 20px; height: 20px; fill: var(--beige); flex-shrink: 0; }
+  .mobile-container input[type="range"] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 8px; border-radius: 4px; outline: none; cursor: pointer; background: var(--beige); }
+  .mobile-container input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--yellow); }
+  
+  .mobile-container .analog-box { grid-area: analog; background-color: var(--purple); padding: 15px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 15px; }
+  .mobile-container .analog-inner { width: 100%; flex-grow: 1; position: relative; overflow: hidden; border: 4px solid #3b4e53; border-radius: 6px; background-color: #E6E6E6; }
+  .mobile-container .analog-meter-face { width: 100%; height: 100%; background-image: url('vua.png'); background-size: 100% 100%; background-position: center bottom; background-repeat: no-repeat; position: absolute; top: 0; left: 0; }
+  .mobile-container .analog-needle { position: absolute; bottom: 0; left: 50%; width: 2.5px; height: 70%; background-color: var(--red); transform-origin: bottom center; transform: translateX(-50%) rotate(-45deg); transition: transform 0.05s linear; border-radius: 2px 2px 0 0; box-shadow: 1px 1px 2px rgba(0,0,0,0.4); z-index: 2; }
+  .mobile-container .digital-box { grid-area: digital; background-color: var(--beige); display: flex; flex-direction: column; align-items: center; padding: 20px 15px; }
+  .mobile-container .vu-header { color: var(--black); font-style: italic; font-weight: 900; font-size: 1.35rem; margin-bottom: 15px; letter-spacing: 3px; font-family: 'Inter', 'Arial Black', Impact, sans-serif; }
+  .mobile-container .meter-grid { display: flex; justify-content: center; width: 100%; flex-grow: 1; }
+  .mobile-container .led-column { display: flex; flex-direction: column-reverse; justify-content: space-between; height: 100%; width: 85%; }
+  .mobile-container .led { width: 100%; }
+</style>
+</head>
+<body>
+
+<!-- Shared Audio Source -->
+<audio id="streamAudio" preload="none" playsinline webkit-playsinline></audio>
+
+<!-- DESKTOP VIEW -->
+<div class="desktop-container">
+  <div class="player-wrapper">
+    <div class="box cover-box"><div class="cover-inner"><img src="/images/me.webp" alt="Now Playing Artwork" class="cover-art album-artwork" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'250\' height=\'250\'><rect width=\'250\' height=\'250\' fill=\'%23f4ecdc\'/><text x=\'50%\' y=\'50%\' dominant-baseline=\'middle\' text-anchor=\'middle\' font-size=\'32px\' font-family=\'sans-serif\' font-weight=\'bold\' fill=\'%23000\'>KDJO FM</text></svg>'"></div></div>
+    <div class="box meta-box"><div class="pill songName">Song</div><div class="pill artistName">Artist</div><div class="pill showName">Genre</div></div>
+    <div class="box controls-box"><div class="controls-inner"><button class="play-btn" aria-label="Play"><svg class="playIconSVG" viewBox="0 0 24 24"><polygon points="8 5 19 12 8 19"></polygon></svg></button><svg class="volume-icon" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg><input type="range" class="volumeSlider" min="0" max="1" step="0.01" value="0.5"></div></div>
+    <div class="box digital-box"><div class="marquee-outer"><div class="marquee-inner"><div class="marquee-track"><span class="marquee-text">KDJO RADIO STATION MARQUEE</span><span class="marquee-text">KDJO RADIO STATION MARQUEE</span><span class="marquee-text">KDJO RADIO STATION MARQUEE</span><span class="marquee-text">KDJO RADIO STATION MARQUEE</span></div></div></div><div class="vu-digital-inner"><div class="vu-header">VU meter</div><div class="meter-grid"><div class="led-column" id="meterL-desktop"></div><div class="led-column" id="meterR-desktop"></div></div></div></div>
+    <div class="box analog-box"><div class="analog-inner"><div class="analog-meter-face"><div class="analog-needle"></div></div></div></div>
+  </div>
+</div>
+
+<!-- MOBILE VIEW -->
+<div class="mobile-container">
+  <div class="player-wrapper">
+    <div class="box cover-box"><div class="cover-inner"><img src="/images/me.webp" alt="Now Playing Artwork" class="cover-art album-artwork" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'250\' height=\'250\'><rect width=\'250\' height=\'250\' fill=\'%23f4ecdc\'/><text x=\'50%\' y=\'50%\' dominant-baseline=\'middle\' text-anchor=\'middle\' font-size=\'32px\' font-family=\'sans-serif\' font-weight=\'bold\' fill=\'%23000\'>KDJO FM</text></svg>'"></div></div>
+    <div class="box meta-box"><div class="pill songName">Song</div><div class="pill artistName">Artist</div></div>
+    <div class="box marquee-box"><div class="marquee-outer"><div class="marquee-track"><span class="marquee-text">KDJO RADIO STATION MARQUEE</span><span class="marquee-text">KDJO RADIO STATION MARQUEE</span><span class="marquee-text">KDJO RADIO STATION MARQUEE</span><span class="marquee-text">KDJO RADIO STATION MARQUEE</span></div></div></div>
+    
+    <!-- Controls with Volume Underneath Play -->
+    <div class="box controls-box">
+      <button class="play-btn" aria-label="Play"><svg class="playIconSVG" viewBox="0 0 24 24"><polygon points="8 5 19 12 8 19"></polygon></svg></button>
+      <div class="vol-control">
+        <svg class="volume-icon" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+        <input type="range" class="volumeSlider" min="0" max="1" step="0.01" value="0.5">
+      </div>
+    </div>
+
+    <div class="box analog-box"><div class="pill showName">Genre</div><div class="analog-inner"><div class="analog-meter-face"><div class="analog-needle"></div></div></div></div>
+    <div class="box digital-box"><div class="vu-header">VU meter</div><div class="meter-grid"><div class="led-column" id="meter-mobile"></div></div></div>
+  </div>
+</div>
+
+<script>
+  const audio = document.getElementById('streamAudio');
+  const playBtns = document.querySelectorAll('.play-btn');
+  const playIcons = document.querySelectorAll('.playIconSVG');
+  const volumeSliders = document.querySelectorAll('.volumeSlider');
+  const analogNeedles = document.querySelectorAll('.analog-needle');
+  const songNameEls = document.querySelectorAll('.songName');
+  const artistNameEls = document.querySelectorAll('.artistName');
+  const showNameEls = document.querySelectorAll('.showName');
+  const marqueeSpans = document.querySelectorAll('.marquee-text');
+  const artworkImgs = document.querySelectorAll('.album-artwork');
+
+  const iconPlay = `<polygon points="8 5 19 12 8 19"></polygon>`;
+  const iconPause = `<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>`;
+
+  function updateMarqueeText(text) {
+    let fullText = text;
+    while (fullText.length < 35) { fullText += ' | ' + text; }
+    marqueeSpans.forEach(span => { span.textContent = fullText; });
+  }
+
+  function fitPillText(el) {
+    const isMobile = el.closest('.mobile-container') !== null;
+    let size = isMobile ? 1.05 : 1.05;
+    const minSize = isMobile ? 0.60 : 0.65;
+    const maxAllowedHeight = isMobile ? 65 : 55;
+    el.style.fontSize = size + 'rem';
+    
+    while ((el.scrollHeight > maxAllowedHeight || el.scrollWidth > (el.clientWidth + 2)) && size > minSize) {
+      size -= 0.03;
+      el.style.fontSize = size + 'rem';
+    }
+  }
+
+  function updateVolumeTracks(value) {
+    volumeSliders.forEach(slider => {
+      slider.value = value;
+      const val = (slider.value - slider.min) / (slider.max - slider.min) * 100;
+      if (slider.closest('.desktop-container')) {
+        slider.style.background = `linear-gradient(to right, var(--green) ${val}%, var(--purple) ${val}%)`;
+      } else {
+        slider.style.background = `linear-gradient(to right, var(--purple) ${val}%, var(--beige) ${val}%)`;
+      }
+    });
+    audio.volume = value;
+  }
+
+  volumeSliders.forEach(slider => { slider.addEventListener('input', (e) => updateVolumeTracks(e.target.value)); });
+  updateVolumeTracks(0.5);
+
+  function toAbsoluteUrl(url) {
+    const a = document.createElement('a');
+    a.href = url;
+    return a.href;
+  }
+
+  audio.addEventListener('waiting', () => console.warn('Buffering...'));
+  audio.addEventListener('error', () => setTimeout(recoverLiveStream, 3000));
+
+  function recoverLiveStream() {
+    if (audio.paused) return;
+    audio.src = `https://kdjo.org/stream`;
+    audio.load();
+    audio.play().catch(e => console.error(e));
+  }
+
+  function updateMediaSession(song, artist, show, artworkUrl) {
+    if ('mediaSession' in navigator) {
+      const absArtworkUrl = toAbsoluteUrl(artworkUrl);
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: song, artist: artist, album: 'KDJO 98.7 FM',
+        artwork: [
+          { src: absArtworkUrl, sizes: '96x96', type: 'image/webp' },
+          { src: absArtworkUrl, sizes: '256x256', type: 'image/webp' }
+        ]
+      });
+    }
+  }
+
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.setActionHandler('play', () => { if (audio.paused) togglePlay(); });
+    navigator.mediaSession.setActionHandler('pause', () => { if (!audio.paused) togglePlay(); });
+    navigator.mediaSession.setActionHandler('stop', () => { if (!audio.paused) togglePlay(); });
+  }
+
+  function buildLEDs(containerId, isMobile) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    for (let i = 0; i < 14; i++) {
+      const led = document.createElement('div');
+      led.classList.add('led');
+      if (isMobile) {
+        if (i < 3) led.classList.add('led-green');
+        else if (i < 7) led.classList.add('led-blue');
+        else if (i < 11) led.classList.add('led-yellow');
+        else led.classList.add('led-red');
+      } else {
+        if (i < 3) led.classList.add('led-green');
+        else if (i < 7) led.classList.add('led-blue');
+        else if (i < 10) led.classList.add('led-yellow');
+        else led.classList.add('led-red');
+      }
+      container.appendChild(led);
+    }
+  }
+
+  buildLEDs('meterL-desktop', false);
+  buildLEDs('meterR-desktop', false);
+  buildLEDs('meter-mobile', true);
+
+  function renderLEDs(containerId, activeCount) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    const leds = container.children;
+    for (let i = 0; i < leds.length; i++) {
+      if (i < activeCount) { leds[i].classList.add('active'); }
+      else { leds[i].classList.remove('active'); }
+    }
+  }
+
+  let smoothedVolL = 0, smoothedVolR = 0, smoothedVolMobile = 0;
+
+  function updateVUMeters() {
+    requestAnimationFrame(updateVUMeters);
+    if (!audio.paused && audio.readyState >= 3) {
+      const currentVol = audio.volume;
+      const targetL = (Math.random() * 11 + 3) * currentVol;
+      const targetR = (Math.random() * 11 + 3) * currentVol;
+      const targetMobile = (Math.random() * 11 + 3) * currentVol;
+
+      smoothedVolL += (targetL - smoothedVolL) * 0.15;
+      smoothedVolR += (targetR - smoothedVolR) * 0.15;
+      smoothedVolMobile += (targetMobile - smoothedVolMobile) * 0.15;
+
+      renderLEDs('meterL-desktop', Math.round(smoothedVolL));
+      renderLEDs('meterR-desktop', Math.round(smoothedVolR));
+      renderLEDs('meter-mobile', Math.round(smoothedVolMobile));
+
+      const peakVolDesktop = Math.max(smoothedVolL, smoothedVolR);
+      const needleAngleDesktop = -45 + (peakVolDesktop / 14) * 90;
+      const needleAngleMobile = -45 + (smoothedVolMobile / 14) * 90;
+
+      analogNeedles.forEach(needle => {
+        if (needle.closest('.desktop-container')) {
+          needle.style.transform = `translateX(-50%) rotate(${needleAngleDesktop}deg)`;
+        } else {
+          needle.style.transform = `translateX(-50%) rotate(${needleAngleMobile}deg)`;
+        }
+      });
+    } else {
+      renderLEDs('meterL-desktop', 0);
+      renderLEDs('meterR-desktop', 0);
+      renderLEDs('meter-mobile', 0);
+      analogNeedles.forEach(needle => needle.style.transform = `translateX(-50%) rotate(-45deg)`);
+    }
+  }
+  updateVUMeters();
+
+  class RadioPlayer {
+    constructor(wsUrl) {
+      this.wsUrl = wsUrl;
+      this.ws = null;
+      this.shouldReconnect = false;
+      this.reconnectTimer = null;
+    }
+    connectWebSocket() {
+      if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) return;
+      this.shouldReconnect = true;
+      if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
+
+      this.ws = new WebSocket(this.wsUrl);
+      this.ws.onmessage = (event) => {
+          try {
+            let data = event.data;
+            if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e) {} }
+
+            const songTitle = data.title || data.song || 'Live Stream';
+            const artistName = data.artist || 'KDJO FM';
+            const showName = data.show || 'KDJO Radio';
+            const coverUrl = data.coverUrl || data.url || '/images/me.webp';
+            const safeCacheBuster = encodeURIComponent(songTitle.replace(/\s+/g, ''));
+            const freshArtworkUrl = `${coverUrl.split('?')[0]}?v=${safeCacheBuster}`;
+
+            songNameEls.forEach(el => { el.textContent = songTitle; fitPillText(el); });
+            artistNameEls.forEach(el => { el.textContent = artistName; fitPillText(el); });
+            showNameEls.forEach(el => { el.textContent = showName; fitPillText(el); });
+
+            updateMarqueeText(`KDJO RADIO | SHOW: ${showName.toUpperCase()} | NOW PLAYING: ${artistName} - ${songTitle}`);
+            artworkImgs.forEach(img => { img.src = freshArtworkUrl; });
+            updateMediaSession(songTitle, artistName, showName, freshArtworkUrl);
+
+            if (window.parent !== window) {
+              window.parent.postMessage({ type: 'UPDATE_ARTWORK', url: freshArtworkUrl }, '*');
+            }
+
+          } catch (err) { console.error('WS Error:', err); }
+        };
+
+      this.ws.onclose = () => {
+        if (this.shouldReconnect) { this.reconnectTimer = setTimeout(() => this.connectWebSocket(), 5000); }
+      };
+    }
+    disconnectWebSocket() {
+      this.shouldReconnect = false;
+      if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
+      if (this.ws) { this.ws.close(); this.ws = null; }
+    }
+    start() { this.connectWebSocket(); }
+  }
+
+  const player = new RadioPlayer('wss://kdjo.org/ws');
+  player.start();
+
+  songNameEls.forEach(el => fitPillText(el));
+  artistNameEls.forEach(el => fitPillText(el));
+  showNameEls.forEach(el => fitPillText(el));
+  updateMarqueeText('KDJO RADIO STATION MARQUEE');
+
+  const streamUrl = 'https://kdjo.org/stream';
+
+  async function togglePlay() {
+    if ('vibrate' in navigator) {
+      navigator.vibrate(50);
+    }
+
+    if (audio.paused) {
+      audio.src = streamUrl;
+      audio.play().then(() => {
+        playIcons.forEach(icon => { icon.innerHTML = iconPause; });
+        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+        player.connectWebSocket();
+      }).catch(err => console.error("Playback failed:", err));
+    } else {
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      playIcons.forEach(icon => { icon.innerHTML = iconPlay; });
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+      player.disconnectWebSocket();
+    }
+  }
+
+  playBtns.forEach(btn => btn.addEventListener('click', togglePlay));
+</script>
+</body>
+</html>
